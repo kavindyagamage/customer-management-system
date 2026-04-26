@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Management System</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        h1 { color: #1a73e8; margin-bottom: 20px; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab { padding: 10px 20px; background: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; }
+        .tab.active { background: #1a73e8; color: white; }
+        .card { background: white; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input { width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 5px; }
+        button { background: #1a73e8; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #1557b0; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #1a73e8; color: white; }
+        tr:hover { background: #f5f5f5; }
+        .success { color: green; margin-top: 10px; }
+        .error { color: red; margin-top: 10px; }
+        .upload-area { border: 2px dashed #ddd; padding: 20px; text-align: center; border-radius: 10px; cursor: pointer; }
+        .loading { color: #1a73e8; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📋 Customer Management System</h1>
+        
+        <div class="tabs">
+            <button class="tab" onclick="showTab('list')">📊 View Customers</button>
+            <button class="tab" onclick="showTab('create')">➕ Create Customer</button>
+            <button class="tab" onclick="showTab('bulk')">📁 Bulk Upload</button>
+        </div>
+        
+        <div id="listTab" class="card" style="display: none;">
+            <h3>Customer List</h3>
+            <div id="customerList">Loading...</div>
+        </div>
+        
+        <div id="createTab" class="card" style="display: none;">
+            <h3>Create New Customer</h3>
+            <form id="createForm">
+                <div class="form-group">
+                    <label>Name *</label>
+                    <input type="text" id="name" required />
+                </div>
+                <div class="form-group">
+                    <label>Date of Birth *</label>
+                    <input type="date" id="dob" required />
+                </div>
+                <div class="form-group">
+                    <label>NIC Number *</label>
+                    <input type="text" id="nic" required />
+                </div>
+                <div class="form-group">
+                    <label>Mobile Numbers (comma separated)</label>
+                    <input type="text" id="mobile" placeholder="0712345678,0723456789" />
+                </div>
+                <button type="submit">Create Customer</button>
+            </form>
+            <div id="createMessage"></div>
+        </div>
+        
+        <div id="bulkTab" class="card" style="display: none;">
+            <h3>Bulk Upload Customers via Excel</h3>
+            <div class="upload-area" onclick="document.getElementById('excelFile').click()">
+                <input type="file" id="excelFile" accept=".xlsx,.xls" style="display: none;" />
+                <p>Click to select Excel file</p>
+                <p style="font-size: 12px; color: #666; margin-top: 10px;">Format: Name | DateOfBirth (YYYY-MM-DD) | NIC | MobileNumbers</p>
+            </div>
+            <button onclick="uploadExcel()" style="margin-top: 10px;">Upload</button>
+            <div id="uploadMessage"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080/api/customers';
+        
+        function showTab(tab) {
+            document.getElementById('listTab').style.display = 'none';
+            document.getElementById('createTab').style.display = 'none';
+            document.getElementById('bulkTab').style.display = 'none';
+            
+            document.getElementById(tab + 'Tab').style.display = 'block';
+            
+            if (tab === 'list') {
+                loadCustomers();
+            }
+        }
+        
+        async function loadCustomers() {
+            const container = document.getElementById('customerList');
+            try {
+                const response = await fetch(API_BASE);
+                const customers = await response.json();
+                
+                if (customers.length === 0) {
+                    container.innerHTML = '<p>No customers found. Create one!</p>';
+                    return;
+                }
+                
+                let html = '<div style="overflow-x: auto;"><table><thead><tr><th>ID</th><th>Name</th><th>NIC</th><th>DOB</th><th>Mobile</th><th>Action</th></tr></thead><tbody>';
+                for (const c of customers) {
+                    html += `<tr>
+                        <td>${c.id}</td>
+                        <td>${c.name}</td>
+                        <td>${c.nicNumber}</td>
+                        <td>${c.dateOfBirth}</td>
+                        <td>${c.mobileNumbers ? c.mobileNumbers.join(', ') : '-'}</td>
+                        <td><button onclick="viewCustomer(${c.id})">View</button></td>
+                    </tr>`;
+                }
+                html += '</tbody></table></div>';
+                container.innerHTML = html;
+            } catch (error) {
+                container.innerHTML = '<p class="error">Error loading customers. Make sure server is running.</p>';
+            }
+        }
+        
+        async function viewCustomer(id) {
+            try {
+                const response = await fetch(`${API_BASE}/${id}`);
+                const c = await response.json();
+                alert(`Customer Details:\nName: ${c.name}\nNIC: ${c.nicNumber}\nDOB: ${c.dateOfBirth}\nMobile: ${c.mobileNumbers ? c.mobileNumbers.join(', ') : 'None'}`);
+            } catch (error) {
+                alert('Error loading customer details');
+            }
+        }
+        
+        document.getElementById('createForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                name: document.getElementById('name').value,
+                dateOfBirth: document.getElementById('dob').value,
+                nicNumber: document.getElementById('nic').value,
+                mobileNumbers: document.getElementById('mobile').value ? document.getElementById('mobile').value.split(',').map(s => s.trim()) : []
+            };
+            
+            try {
+                const response = await fetch(API_BASE, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                if (response.ok) {
+                    document.getElementById('createMessage').innerHTML = '<p class="success">Customer created successfully!</p>';
+                    document.getElementById('createForm').reset();
+                    loadCustomers();
+                    setTimeout(() => { showTab('list'); }, 1000);
+                } else {
+                    const error = await response.json();
+                    document.getElementById('createMessage').innerHTML = `<p class="error">${error.error || 'Error creating customer'}</p>`;
+                }
+            } catch (error) {
+                document.getElementById('createMessage').innerHTML = '<p class="error">Error: ' + error.message + '</p>';
+            }
+        });
+        
+        async function uploadExcel() {
+            const file = document.getElementById('excelFile').files[0];
+            if (!file) {
+                document.getElementById('uploadMessage').innerHTML = '<p class="error">Please select a file</p>';
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            document.getElementById('uploadMessage').innerHTML = '<p class="loading">Uploading and processing...</p>';
+            
+            try {
+                const response = await fetch(`${API_BASE}/bulk-upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+                document.getElementById('uploadMessage').innerHTML = `<p class="success">${result.message || 'Upload completed!'}</p>`;
+                loadCustomers();
+            } catch (error) {
+                document.getElementById('uploadMessage').innerHTML = '<p class="error">Error uploading file</p>';
+            }
+        }
+        
+        // Show list tab by default
+        showTab('list');
+    </script>
+</body>
+</html>

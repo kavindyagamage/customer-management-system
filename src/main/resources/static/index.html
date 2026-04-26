@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Management System</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        h1 { color: #1a73e8; margin-bottom: 20px; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab { padding: 10px 20px; background: white; border: none; border-radius: 5px; cursor: pointer; }
+        .tab.active { background: #1a73e8; color: white; }
+        .card { background: white; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select { width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 5px; }
+        button { background: #1a73e8; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #1557b0; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #1a73e8; color: white; }
+        tr:hover { background: #f5f5f5; }
+        .error { color: red; margin-top: 10px; }
+        .success { color: green; margin-top: 10px; }
+        .upload-area { border: 2px dashed #ddd; padding: 20px; text-align: center; border-radius: 10px; }
+        .loading { color: #1a73e8; margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script>
+        // Simple React-like functionality without React
+        const API_BASE = 'http://localhost:8080/api/customers';
+        
+        let state = {
+            activeTab: 'list',
+            customers: [],
+            selectedCustomer: null,
+            formData: { name: '', dateOfBirth: '', nicNumber: '', mobileNumbers: [] },
+            message: { text: '', type: '' },
+            loading: false
+        };
+        
+        function render() {
+            const root = document.getElementById('root');
+            root.innerHTML = `
+                <div class="container">
+                    <h1>📋 Customer Management System</h1>
+                    
+                    <div class="tabs">
+                        <button class="tab ${state.activeTab === 'list' ? 'active' : ''}" onclick="setActiveTab('list')">
+                            📊 View Customers
+                        </button>
+                        <button class="tab ${state.activeTab === 'create' ? 'active' : ''}" onclick="setActiveTab('create')">
+                            ➕ Create Customer
+                        </button>
+                        <button class="tab ${state.activeTab === 'bulk' ? 'active' : ''}" onclick="setActiveTab('bulk')">
+                            📁 Bulk Upload
+                        </button>
+                    </div>
+                    
+                    ${state.message.text ? `
+                        <div class="card" style="${state.message.type === 'success' ? 'color: green;' : 'color: red;'}">
+                            ${state.message.text}
+                        </div>
+                    : ''}
+                    
+                    ${state.activeTab === 'list' ? renderList() : ''}
+                    ${state.activeTab === 'create' ? renderCreate() : ''}
+                    ${state.activeTab === 'bulk' ? renderBulk() : ''}
+                    ${state.activeTab === 'view' && state.selectedCustomer ? renderView() : ''}
+                </div>
+            `;
+        }
+        
+        function renderList() {
+            if (state.customers.length === 0) {
+                return `
+                    <div class="card">
+                        <h3>Customer List</h3>
+                        <p>No customers found. Click "Create Customer" to add one.</p>
+                    </div>
+                `;
+            }
+            
+            return `
+                <div class="card">
+                    <h3>Customer List (${state.customers.length} customers)</h3>
+                    <div style="overflow-x: auto;">
+                        <table>
+                            <thead>
+                                <tr><th>ID</th><th>Name</th><th>NIC</th><th>Date of Birth</th><th>Mobile Numbers</th><th>Actions</th></tr>
+                            </thead>
+                            <tbody>
+                                ${state.customers.map(customer => `
+                                    <tr>
+                                        <td>${customer.id}</td>
+                                        <td>${customer.name}</td>
+                                        <td>${customer.nicNumber}</td>
+                                        <td>${customer.dateOfBirth}</td>
+                                        <td>${customer.mobileNumbers?.join(', ') || '-'}</td>
+                                        <td><button onclick="viewCustomer(${customer.id})">View</button></td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function renderCreate() {
+            return `
+                <div class="card">
+                    <h3>Create New Customer</h3>
+                    <form onsubmit="createCustomer(event); return false;">
+                        <div class="form-group">
+                            <label>Name *</label>
+                            <input type="text" id="cname" required />
+                        </div>
+                        <div class="form-group">
+                            <label>Date of Birth *</label>
+                            <input type="date" id="cdob" required />
+                        </div>
+                        <div class="form-group">
+                            <label>NIC Number *</label>
+                            <input type="text" id="cnic" required />
+                        </div>
+                        <div class="form-group">
+                            <label>Mobile Numbers (comma separated)</label>
+                            <input type="text" id="cmobile" placeholder="e.g., 0712345678,0723456789" />
+                        </div>
+                        <button type="submit">Create Customer</button>
+                    </form>
+                </div>
+            `;
+        }
+        
+        function renderBulk() {
+            return `
+                <div class="card">
+                    <h3>Bulk Upload Customers via Excel</h3>
+                    <div class="upload-area">
+                        <input type="file" id="excelFile" accept=".xlsx,.xls" />
+                        <button onclick="uploadExcel()" style="margin-top: 10px;">Upload</button>
+                        <p style="margin-top: 10px; font-size: 12px; color: #666;">
+                            Excel format: Name | DateOfBirth (YYYY-MM-DD) | NIC | MobileNumbers (comma separated)
+                        </p>
+                    </div>
+                    ${state.loading ? '<div class="loading">Uploading and processing...</div>' : ''}
+                </div>
+            `;
+        }
+        
+        function renderView() {
+            const c = state.selectedCustomer;
+            return `
+                <div class="card">
+                    <h3>Customer Details</h3>
+                    <p><strong>ID:</strong> ${c.id}</p>
+                    <p><strong>Name:</strong> ${c.name}</p>
+                    <p><strong>NIC:</strong> ${c.nicNumber}</p>
+                    <p><strong>Date of Birth:</strong> ${c.dateOfBirth}</p>
+                    <p><strong>Mobile Numbers:</strong> ${c.mobileNumbers?.join(', ') || '-'}</p>
+                    <p><strong>Created Date:</strong> ${c.createdDate || 'N/A'}</p>
+                    <button onclick="setActiveTab('list')">Back to List</button>
+                </div>
+            `;
+        }
+        
+        // API Functions
+        async function loadCustomers() {
+            try {
+                const response = await fetch(API_BASE);
+                state.customers = await response.json();
+                render();
+            } catch (error) {
+                console.error('Error loading customers:', error);
+                showMessage('Error loading customers. Make sure server is running.', 'error');
+            }
+        }
+        
+        async function createCustomer(event) {
+            const name = document.getElementById('cname').value;
+            const dob = document.getElementById('cdob').value;
+            const nic = document.getElementById('cnic').value;
+            const mobile = document.getElementById('cmobile').value;
+            
+            const data = {
+                name: name,
+                dateOfBirth: dob,
+                nicNumber: nic,
+                mobileNumbers: mobile ? mobile.split(',').map(s => s.trim()) : []
+            };
+            
+            try {
+                const response = await fetch(API_BASE, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                if (response.ok) {
+                    showMessage('Customer created successfully!', 'success');
+                    loadCustomers();
+                    setActiveTab('list');
+                } else {
+                    const error = await response.json();
+                    showMessage(error.error || 'Error creating customer', 'error');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error');
+            }
+        }
+        
+        async function uploadExcel() {
+            const fileInput = document.getElementById('excelFile');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                showMessage('Please select a file', 'error');
+                return;
+            }
+            
+            state.loading = true;
+            render();
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            try {
+                const response = await fetch(API_BASE + '/bulk-upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                showMessage(result.message || 'Upload completed!', 'success');
+                loadCustomers();
+            } catch (error) {
+                showMessage('Error uploading file: ' + error.message, 'error');
+            } finally {
+                state.loading = false;
+                render();
+            }
+        }
+        
+        async function viewCustomer(id) {
+            try {
+                const response = await fetch(API_BASE + '/' + id);
+                if (response.ok) {
+                    state.selectedCustomer = await response.json();
+                    state.activeTab = 'view';
+                    render();
+                }
+            } catch (error) {
+                showMessage('Error loading customer details', 'error');
+            }
+        }
+        
+        function setActiveTab(tab) {
+            state.activeTab = tab;
+            if (tab === 'list') {
+                loadCustomers();
+            }
+            render();
+        }
+        
+        function showMessage(text, type) {
+            state.message = { text, type };
+            render();
+            setTimeout(() => {
+                state.message = { text: '', type: '' };
+                render();
+            }, 3000);
+        }
+        
+        // Initialize
+        loadCustomers();
+    </script>
+</body>
+</html>
