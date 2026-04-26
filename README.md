@@ -1,21 +1,30 @@
 # Customer Management System
 
-## Technologies Used
+A full-stack customer management system built with Spring Boot, React, and MariaDB.
+
+## Technologies
 - Java 8
 - Spring Boot 2.7.0
-- MariaDB
-- React JS
-- Axios
+- React (CDN)
+- MariaDB / H2
 - Maven
 - Apache POI (Excel processing)
-- JUnit
+
+## Features
+- ✅ Create, Read, Update customers
+- ✅ Bulk upload via Excel (1M+ records with batch processing)
+- ✅ Multiple mobile numbers per customer
+- ✅ Address management with city/country master data
+- ✅ Family member relationships
+- ✅ REST API endpoints
 
 ## Setup Instructions
 
-### 1. Database Setup (WAMP)
-- Start WAMP server
-- Open phpMyAdmin
-- Run the `database.sql` file to create database and tables
+### Prerequisites
+- Java 8
+- Maven
+- MariaDB (or H2 for testing)
 
-### 2. Update Database Credentials
-Edit `src/main/resources/application.properties`:
+### Run with H2 (No database setup needed)
+```bash
+mvn spring-boot:run
